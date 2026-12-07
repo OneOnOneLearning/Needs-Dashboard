@@ -39,6 +39,10 @@ body::after{width:600px;height:600px;bottom:-150px;left:-150px;background:radial
 .rbtn:hover{background:var(--surface-hover);color:var(--red);border-color:rgba(200,35,44,.2)}
 .rbtn svg{width:13px;height:13px}
 .rbtn.spinning svg{animation:spin .6s linear infinite}
+.dlbtn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:100px;border:1px solid rgba(0,0,0,.08);background:var(--surface);color:var(--text-dim);cursor:pointer;transition:all .2s}
+.dlbtn:hover{background:var(--surface-hover);color:var(--red);border-color:rgba(200,35,44,.2)}
+.dlbtn svg{width:14px;height:14px}
+.dlbtn.done{color:var(--green);border-color:rgba(45,138,78,.3)}
 
 /* Cards */
 .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding-top:28px}
@@ -151,7 +155,7 @@ Sign in with Microsoft</button>
 <button onclick="signOut()" style="padding:5px 12px;border-radius:100px;border:1px solid rgba(0,0,0,.08);background:var(--surface);font-size:.75rem;color:var(--text-dim);cursor:pointer;font-family:inherit">Sign Out</button>
 <span class="bdg bdg-live" id="statusBadge">Auto-Updated</span>
 <span class="bdg bdg-d" id="lastUpdated">—</span>
-
+<button class="dlbtn" id="dlBtn" onclick="downloadProgramCSV()" title="Download Tutors Needed by Program"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
 </div>
 </div>
 <div class="eb" id="errorBanner"><span id="errorMsg"></span></div>
@@ -381,6 +385,32 @@ function buildCards(){
     `<div class="card glass"><div class="ci"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg></div><div class="cl">Pending Contacts</div><div class="cv">${getPendingCount()}</div><div class="cs">interviewed, awaiting contact</div></div>`+
     `<div class="card glass" style="cursor:pointer" onclick="const f=document.getElementById('filterUrgent');if(f.value==='asap'){f.value='';this.style.outline=''}else{f.value='asap';this.style.outline='2px solid var(--red)'}onFilterChange()"><div class="ci"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="cl">ASAP Positions</div><div class="cv">${urgCnt}</div><div class="cs">need immediate placement</div></div>`+
     `<div class="card glass"><div class="ci"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></div><div class="cl">Active Programs</div><div class="cv">${pr.length}</div><div class="cs">${lo.length} schools &middot; ${pcs} PCs</div></div>`;
+}
+
+function downloadProgramCSV(){
+  const fd=getFilteredForCharts();
+  const progs=[...new Set(fd.map(d=>d.program))].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
+  const rows=[['Program','RDP','PC','Tutors Needed','Projected','Schools','Fill Rate']];
+  let tN=0,tP=0,tS=0;
+  progs.forEach(p=>{
+    const g=fd.filter(d=>d.program===p);
+    const n=g.reduce((s,d)=>s+d.needed,0),pj=g.reduce((s,d)=>s+d.projected,0);
+    const sc=new Set(g.map(d=>d.school)).size;
+    tN+=n;tP+=pj;tS+=sc;
+    rows.push([p,g[0].rdp||'',g[0].pc||'',n,pj,sc,pj?Math.round((pj-n)/pj*100)+'%':'']);
+  });
+  rows.push([]);
+  rows.push(['TOTAL','','',tN,tP,tS,tP?Math.round((tP-tN)/tP*100)+'%':'']);
+  const esc=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const csv='﻿'+rows.map(r=>r.map(esc).join(',')).join('\r\n');
+  const stamp=new Date().toISOString().slice(0,10);
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+  const a=document.createElement('a');
+  a.href=url;a.download='Tutors_Needed_by_Program_'+stamp+'.csv';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const b=document.getElementById('dlBtn');
+  b.classList.add('done');setTimeout(()=>b.classList.remove('done'),1200);
 }
 
 let chP,chF;
